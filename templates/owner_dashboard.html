@@ -1,0 +1,196 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Owner Dashboard</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: #101820;
+            color: white;
+        }
+
+        h1 {
+            color: #ffcc55;
+            text-align: center;
+        }
+
+        .dashboard {
+            max-width: 1000px;
+            margin: auto;
+        }
+
+        .panel {
+            background: white;
+            color: #101820;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 12px;
+        }
+
+        button {
+            padding: 10px 15px;
+            background: #087d48;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+
+        input, select {
+            padding: 10px;
+            margin: 5px;
+            max-width: 100%;
+        }
+
+        .order {
+            border: 1px solid #ccc;
+            padding: 15px;
+            margin: 12px 0;
+            border-radius: 8px;
+        }
+
+        .logout {
+            background: #b52b2b;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <h1>SMART PRODUCT STORE</h1>
+        <h2>Owner Dashboard</h2>
+
+        <div class="panel">
+            <h3>Customer Orders</h3>
+            <button onclick="loadOrders()">Refresh Orders</button>
+            <div id="orders">Loading orders...</div>
+        </div>
+
+        <form method="POST" action="/owner/logout">
+            <button class="logout" type="submit">Logout</button>
+        </form>
+    </div>
+
+    <script>
+        async function loadOrders() {
+            const container = document.getElementById("orders");
+            container.textContent = "Loading orders...";
+
+            try {
+                const response = await fetch("/api/owner/orders");
+
+                if (!response.ok) {
+                    container.textContent = "Unable to load orders. Please login again.";
+                    return;
+                }
+
+                const orders = await response.json();
+                container.innerHTML = "";
+
+                if (orders.length === 0) {
+                    container.textContent = "No customer orders yet.";
+                    return;
+                }
+
+                orders.forEach(order => {
+                    const card = document.createElement("div");
+                    card.className = "order";
+
+                    const details = document.createElement("p");
+                    details.textContent =
+                        `Order ID: ${order.order_id} | Product: ${order.product} | Variety: ${order.variety} | Quantity: ${order.quantity} | Total: ₹${order.total_amount} | Payment: ${order.payment_status} | Status: ${order.order_status}`;
+
+                    card.appendChild(details);
+
+                    if (order.payment_status === "PENDING") {
+                        const verifyButton = document.createElement("button");
+                        verifyButton.textContent = "Verify Payment";
+                        verifyButton.onclick = () => verifyPayment(order.order_id);
+                        card.appendChild(verifyButton);
+                    }
+
+                    if (order.payment_status === "VERIFIED") {
+                        const locationInput = document.createElement("input");
+                        locationInput.placeholder = "Delivery location";
+                        locationInput.value = order.delivery_location || "";
+
+                        const statusSelect = document.createElement("select");
+
+                        [
+                            ["CONFIRMED", "Confirmed"],
+                            ["PREPARING", "Preparing"],
+                            ["OUT_FOR_DELIVERY", "Out for Delivery"],
+                            ["DELIVERED", "Delivered"]
+                        ].forEach(([value, label]) => {
+                            const option = document.createElement("option");
+                            option.value = value;
+                            option.textContent = label;
+                            statusSelect.appendChild(option);
+                        });
+
+                        statusSelect.value = order.order_status;
+
+                        const updateButton = document.createElement("button");
+                        updateButton.textContent = "Update Order";
+
+                        updateButton.onclick = () => updateOrder(
+                            order.order_id,
+                            locationInput.value,
+                            statusSelect.value
+                        );
+
+                        card.append(locationInput, statusSelect, updateButton);
+                    }
+
+                    container.appendChild(card);
+                });
+
+            } catch (error) {
+                container.textContent = "Connection error. Please refresh.";
+            }
+        }
+
+        async function verifyPayment(orderId) {
+            const confirmed = confirm(
+                "Bank/UPI receipt independently check kiya hai?"
+            );
+
+            if (!confirmed) return;
+
+            const response = await fetch(
+                `/api/owner/orders/${orderId}/verify`,
+                { method: "POST" }
+            );
+
+            const result = await response.json();
+            alert(result.message || result.error);
+            loadOrders();
+        }
+
+        async function updateOrder(orderId, location, status) {
+            const response = await fetch(
+                `/api/owner/orders/${orderId}/update`,
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        delivery_location: location,
+                        order_status: status
+                    })
+                }
+            );
+
+            const result = await response.json();
+            alert(result.message || result.error);
+            loadOrders();
+        }
+
+        loadOrders();
+    </script>
+</body>
+</html>
