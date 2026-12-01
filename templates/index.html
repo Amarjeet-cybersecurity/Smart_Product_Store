@@ -15,9 +15,17 @@
 </header>
 
 <main>
+
     <section class="market-status">
         <h2>Market Status</h2>
-        <p id="market-message">Checking market...</p>
+
+        <p id="market-message">
+            Checking market...
+        </p>
+
+        <p>
+            Shop Timing: 8:00 PM – 2:00 AM <!--(IST)-->
+        </p>
     </section>
 
     <h2>Our Products</h2>
@@ -27,33 +35,65 @@
     </div>
 
     <section class="payment-box" id="payment-box">
+
         <h2>Shopping Cart</h2>
 
-        <div id="cart-items">Your cart is empty</div>
+        <div id="cart-items">
+            Your cart is empty
+        </div>
 
-        <h3 id="total-quantity">Total Quantity: 0</h3>
-        <h2 id="total-price">Total: ₹0</h2>
+        <h3 id="total-quantity">
+            Total Quantity: 0
+        </h3>
+
+        <h2 id="total-price">
+            Total: ₹0
+        </h2>
 
         <button id="checkout-button" onclick="placeOrder()">
             Place Order & Generate Payment QR
         </button>
 
         <div id="qrcode"></div>
-        <p>UPI ID: DrDoom@y34</p>
+
+       <!-- <p>UPI ID: DrDoom@y34</p> -->
+
+        <!-- Shop status below QR code -->
+        <div class="qr-shop-status">
+            <h3>Shop Status</h3>
+
+            <p id="qr-shop-message">
+                Checking shop status...
+            </p>
+
+            <p>
+                Opening: 8:00 PM |
+                Closing: 2:00 AM
+            </p>
+        </div>
+
         <p id="order-message"></p>
+
     </section>
 
     <section class="tracking-box">
+
         <h2>Track Your Order</h2>
 
-        <input type="text" id="tracking-id"
-               placeholder="Enter your Order ID">
+        <input
+            type="text"
+            id="tracking-id"
+            placeholder="Enter your Order ID"
+        >
 
-        <button onclick="trackOrder()">Track Order</button>
+        <button onclick="trackOrder()">
+            Track Order
+        </button>
 
         <div id="tracking-result"></div>
 
         <div id="order-progress" style="display:none;">
+
             <h3>Order Progress</h3>
 
             <div class="progress-step" id="step-confirmed">
@@ -75,8 +115,10 @@
                 <span>4</span>
                 <p>Delivered</p>
             </div>
+
         </div>
     </section>
+
 </main>
 
 <footer>
@@ -84,7 +126,8 @@
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="/static/script.js"></script>
+<!-- <script src="/static/script.js?v=2"></script> -->
+ <script src="{{ url_for('static', filename='script.js') }}?v=3"></script>
 
 </body>
 </html>

@@ -4,7 +4,8 @@ import sqlite3
 import os
 import secrets
 from functools import wraps
-from datetime import datetime
+from datetime import datetime, time
+from zoneinfo import ZoneInfo
 
 app = Flask(__name__)
 
@@ -14,6 +15,9 @@ app.secret_key = os.environ.get(
 )
 
 DATABASE = "store.db"
+
+# India Standard Time
+IST = ZoneInfo("Asia/Kolkata")
 
 OWNER_USERNAME = os.environ.get("OWNER_USERNAME", "owner")
 OWNER_PASSWORD = os.environ.get(
@@ -60,20 +64,47 @@ def owner_required(func):
     return wrapper
 
 
+# Get current India time
+def get_india_time():
+    return datetime.now(IST)
+
+
+# Check shop opening time
+def is_shop_open():
+    current_time = get_india_time().time()
+
+    opening_time = time(20, 0)
+    closing_time = time(2, 0)
+
+    return (
+        current_time >= opening_time
+        or current_time < closing_time
+    )
+
+
+# Get current product price
 def get_current_price():
-    now = datetime.now()
+    now = get_india_time()
     hour = now.hour
 
-    if not (hour >= 22 or hour < 6):
+    if not is_shop_open():
         return None
 
-    elapsed_hours = hour - 22 if hour >= 22 else hour + 2
+    elapsed_hours = (
+        hour - 20 if hour >= 20 else hour + 4
+    )
+
     return 30 + elapsed_hours * 10
 
 
 @app.route("/")
 def home():
-    return render_template("index.html")
+    shop_open = is_shop_open()
+
+    return render_template(
+        "index.html",
+        shop_open=shop_open
+    )
 
 
 @app.route("/owner")

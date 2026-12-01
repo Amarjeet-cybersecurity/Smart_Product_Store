@@ -1,7 +1,7 @@
 
 "use strict";
 
-const UPI_ID = "DrDoom@y34";
+const UPI_ID = "8002671237@axl";
 
 const products = [
     { name: "Product 1", active: true },
@@ -14,18 +14,43 @@ const products = [
 const varieties = ["Total", "Gold", "Chance"];
 
 let cart = {};
+let trackingInterval = null;
 
+// Get current Indian time
+function getIndiaTime() {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Kolkata",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23"
+    }).formatToParts(new Date());
+
+    const hour = Number(parts.find(p => p.type === "hour").value);
+    const minute = Number(parts.find(p => p.type === "minute").value);
+
+    return { hour, minute };
+}
+
+// Shop timing: 8 PM to 2 AM
 function getMarketInfo() {
-    const hour = new Date().getHours();
-    const isOpen = hour >= 22 || hour < 6;
+    const { hour, minute } = getIndiaTime();
+
+    const currentMinutes = hour * 60 + minute;
+    const openingMinutes = 20 * 60;
+    const closingMinutes = 2 * 60;
+
+    const isOpen =
+        currentMinutes >= openingMinutes ||
+        currentMinutes < closingMinutes;
 
     const elapsedHours = isOpen
-        ? (hour >= 22 ? hour - 22 : hour + 2)
+        ? (hour >= 20 ? hour - 20 : hour + 4)
         : 0;
 
     return { isOpen, elapsedHours };
 }
 
+// Calculate current price
 function getCurrentPrice() {
     const market = getMarketInfo();
 
@@ -34,25 +59,46 @@ function getCurrentPrice() {
     return 30 + market.elapsedHours * 10;
 }
 
+// Update shop status
+function updateShopStatus() {
+    const market = getMarketInfo();
+
+    const message = document.getElementById("market-message");
+    const qrMessage = document.getElementById("qr-shop-message");
+
+    if (message) {
+        message.className = market.isOpen ? "shop-open" : "shop-closed";
+        message.textContent = market.isOpen
+            ? "MARKET IS OPEN - Closes at 2:00 AM"
+            : "SHOP IS CLOSED - Opens at 8:00 PM";
+    }
+
+    if (qrMessage) {
+        qrMessage.className = market.isOpen ? "shop-open" : "shop-closed";
+        qrMessage.textContent = market.isOpen
+            ? "SHOP IS OPEN - You can place your order!"
+            : "SHOP IS CLOSED - Please visit after 8:00 PM.";
+    }
+}
+
+// Display products
 function displayProducts() {
     const container = document.getElementById("product-container");
-    const message = document.getElementById("market-message");
     const paymentBox = document.getElementById("payment-box");
+
+    if (!container) return;
 
     const market = getMarketInfo();
 
     container.innerHTML = "";
 
+    updateShopStatus();
+
     if (!market.isOpen) {
-        message.textContent =
-            "SHOP IS CLOSED - PLEASE WAIT! Opens at 10 PM";
-
-        paymentBox.style.display = "none";
+        if (paymentBox) paymentBox.style.display = "none";
         cart = {};
-
     } else {
-        message.textContent = "MARKET IS OPEN - Closes at 6 AM";
-        paymentBox.style.display = "block";
+        if (paymentBox) paymentBox.style.display = "block";
     }
 
     products.forEach(product => {
@@ -85,7 +131,7 @@ function displayProducts() {
 
         } else if (product.active) {
             const status = document.createElement("p");
-            status.textContent = "Shop opens at 10 PM";
+            status.textContent = "Shop opens at 8 PM";
             card.appendChild(status);
 
         } else {
@@ -98,9 +144,11 @@ function displayProducts() {
     });
 }
 
+// Add item to cart
 function addToCart(variety) {
     if (!getMarketInfo().isOpen) {
         alert("Shop is closed!");
+        displayProducts();
         return;
     }
 
@@ -120,6 +168,7 @@ function addToCart(variety) {
     displayCart();
 }
 
+// Remove item from cart
 function removeFromCart(variety) {
     if (!cart[variety]) return;
 
@@ -132,10 +181,13 @@ function removeFromCart(variety) {
     displayCart();
 }
 
+// Display cart
 function displayCart() {
     const container = document.getElementById("cart-items");
     const quantityElement = document.getElementById("total-quantity");
     const totalElement = document.getElementById("total-price");
+
+    if (!container || !quantityElement || !totalElement) return;
 
     container.innerHTML = "";
 
@@ -144,7 +196,12 @@ function displayCart() {
 
     const price = getCurrentPrice();
 
-    if (price === null) return;
+    if (price === null) {
+        quantityElement.textContent = "Total Quantity: 0";
+        totalElement.textContent = "Total: ₹0";
+        container.textContent = "Shop is closed";
+        return;
+    }
 
     varieties.forEach(variety => {
         const quantity = cart[variety] || 0;
@@ -164,6 +221,7 @@ function displayCart() {
 
             const removeButton = document.createElement("button");
             removeButton.textContent = "Remove 1";
+
             removeButton.addEventListener("click", () => {
                 removeFromCart(variety);
             });
@@ -184,9 +242,12 @@ function displayCart() {
         "Total: ₹" + totalAmount;
 }
 
+// Place order
 async function placeOrder() {
     if (!getMarketInfo().isOpen) {
         alert("Shop is closed!");
+        displayProducts();
+        displayCart();
         return;
     }
 
@@ -204,6 +265,8 @@ async function placeOrder() {
 
     const button = document.getElementById("checkout-button");
     const message = document.getElementById("order-message");
+
+    if (!button || !message) return;
 
     button.disabled = true;
     button.textContent = "Creating Order...";
@@ -224,14 +287,20 @@ async function placeOrder() {
             throw new Error(result.error || "Order creation failed");
         }
 
-        document.getElementById("qrcode").innerHTML = "";
+        const qrContainer = document.getElementById("qrcode");
+
+        if (!qrContainer) {
+            throw new Error("QR code container not found.");
+        }
+
+        qrContainer.innerHTML = "";
 
         const upiLink =
             `upi://pay?pa=${encodeURIComponent(UPI_ID)}` +
             `&pn=${encodeURIComponent("Smart Product Store")}` +
             `&am=${result.amount}&cu=INR`;
 
-        new QRCode(document.getElementById("qrcode"), {
+        new QRCode(qrContainer, {
             text: upiLink,
             width: 200,
             height: 200
@@ -242,8 +311,11 @@ async function placeOrder() {
             `Total: ₹${result.amount} | Payment: PENDING. ` +
             `Save your Order ID for tracking.`;
 
-        document.getElementById("tracking-id").value =
-            result.order_id;
+        const trackingInput = document.getElementById("tracking-id");
+
+        if (trackingInput) {
+            trackingInput.value = result.order_id;
+        }
 
         cart = {};
         displayCart();
@@ -257,11 +329,14 @@ async function placeOrder() {
     }
 }
 
+// Track order
 async function trackOrder() {
-    const orderId = document.getElementById("tracking-id")
-        .value.trim();
-
+    const trackingInput = document.getElementById("tracking-id");
     const resultBox = document.getElementById("tracking-result");
+
+    if (!trackingInput || !resultBox) return;
+
+    const orderId = trackingInput.value.trim();
 
     if (!orderId) {
         resultBox.textContent = "Please enter your Order ID.";
@@ -308,37 +383,7 @@ async function trackOrder() {
     }
 }
 
-displayProducts();
-displayCart();
-
-setInterval(() => {
-    displayProducts();
-    displayCart();
-}, 60000);
-// Automatic Order Tracking
-let trackingInterval = null;
-
-function startAutoTracking() {
-    if (trackingInterval) {
-        clearInterval(trackingInterval);
-    }
-
-    const trackingInput = document.getElementById("tracking-id");
-
-    if (!trackingInput) return;
-
-    trackingInterval = setInterval(() => {
-        const orderId = trackingInput.value.trim();
-
-        if (orderId) {
-            trackOrder();
-        }
-    }, 10000);
-}
-
-startAutoTracking();
-
-
+// Update order progress
 function updateOrderProgress(status) {
     const progressBox = document.getElementById("order-progress");
 
@@ -373,3 +418,34 @@ function updateOrderProgress(status) {
         }
     });
 }
+
+// Initial display
+displayProducts();
+displayCart();
+
+// Refresh shop status every minute
+setInterval(() => {
+    displayProducts();
+    displayCart();
+}, 60000);
+
+// Automatic order tracking
+function startAutoTracking() {
+    if (trackingInterval) {
+        clearInterval(trackingInterval);
+    }
+
+    const trackingInput = document.getElementById("tracking-id");
+
+    if (!trackingInput) return;
+
+    trackingInterval = setInterval(() => {
+        const orderId = trackingInput.value.trim();
+
+        if (orderId) {
+            trackOrder();
+        }
+    }, 10000);
+}
+
+startAutoTracking();
